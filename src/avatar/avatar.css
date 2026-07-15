@@ -1,0 +1,139 @@
+.avatar {
+  display: grid;
+  justify-items: center;
+  width: 76px;
+  margin: 0;
+  color: #697284;
+  font-size: 0.58rem;
+  text-transform: capitalize;
+}
+
+.avatar-stage {
+  position: relative;
+  width: 58px;
+  height: 58px;
+  overflow: hidden;
+  border: 1px solid #e1e5eb;
+  border-radius: 18px;
+  background: linear-gradient(145deg, #f7fafb, #e7edf1);
+  animation: avatar-breathe 4.8s ease-in-out infinite,
+    avatar-head-move 8s ease-in-out infinite;
+  animation-play-state: var(--avatar-animation-state);
+  transform-origin: 50% 85%;
+}
+
+.avatar-layer {
+  position: absolute;
+  inset: 7px;
+  width: calc(100% - 14px);
+  height: calc(100% - 14px);
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.avatar-eyes { z-index: 3; }
+.avatar-mouth { z-index: 4; }
+.avatar-hair { z-index: 5; }
+
+.avatar-eyes-placeholder,
+.avatar-eyes-placeholder::after {
+  position: absolute;
+  top: 23px;
+  z-index: 3;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #252c3a;
+  content: "";
+  transition: transform 70ms linear;
+}
+
+.avatar-eyes-placeholder { left: 20px; }
+.avatar-eyes-placeholder::after { top: 0; left: 14px; }
+.avatar-eyes-placeholder.blinking,
+.avatar-eyes-placeholder.blinking::after {
+  transform: scaleY(0.15);
+}
+
+.avatar-mouth-placeholder {
+  position: absolute;
+  bottom: 17px;
+  left: 50%;
+  z-index: 4;
+  width: 10px;
+  height: 3px;
+  border-radius: 0 0 8px 8px;
+  background: #b86468;
+  transform: translateX(-50%);
+}
+
+.avatar-speaking .avatar-mouth {
+  animation: avatar-speak 360ms steps(2, end) infinite;
+  animation-play-state: var(--avatar-animation-state);
+}
+
+.avatar-speaking .avatar-mouth-placeholder {
+  animation: avatar-placeholder-speak 360ms steps(2, end) infinite;
+  animation-play-state: var(--avatar-animation-state);
+}
+
+.avatar-listening .avatar-stage {
+  box-shadow: 0 0 0 3px rgba(68, 148, 178, 0.18);
+}
+
+.avatar-listening-indicator,
+.avatar-thinking-indicator {
+  position: absolute;
+  display: none;
+  right: 5px;
+  bottom: 5px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #45ad7b;
+}
+
+.avatar-listening .avatar-listening-indicator { display: block; }
+.avatar-thinking .avatar-thinking-indicator {
+  display: block;
+  background: #7387bd;
+  animation: avatar-pulse 1.2s ease-in-out infinite;
+  animation-play-state: var(--avatar-animation-state);
+}
+
+.avatar-error .avatar-stage { border-color: #c96c6c; }
+.avatar-sleep .avatar-stage { opacity: 0.72; }
+.avatar figcaption { margin-top: 3px; }
+
+@keyframes avatar-breathe {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.025); }
+}
+
+@keyframes avatar-head-move {
+  0%, 100% { rotate: -0.6deg; }
+  50% { rotate: 0.6deg; }
+}
+
+@keyframes avatar-speak {
+  0%, 100% { transform: scaleY(0.78); }
+  50% { transform: scaleY(1.08); }
+}
+
+@keyframes avatar-placeholder-speak {
+  0%, 100% { transform: translateX(-50%) scaleY(0.65); }
+  50% { transform: translateX(-50%) scaleY(2.4); }
+}
+
+@keyframes avatar-pulse {
+  0%, 100% { opacity: 0.45; transform: scale(0.8); }
+  50% { opacity: 1; transform: scale(1.2); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .avatar-stage,
+  .avatar-mouth,
+  .avatar-thinking-indicator {
+    animation: none !important;
+  }
+}
