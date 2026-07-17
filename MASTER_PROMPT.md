@@ -1,8 +1,8 @@
-\# MASTER\_PROMPT.md
+# MASTER\_PROMPT.md
 
 
 
-\# Project LianXing AI OS
+# Project LianXing AI OS
 
 
 
@@ -14,7 +14,7 @@ Version 1.0
 
 
 
-\# ROLE
+# ROLE
 
 
 
@@ -38,7 +38,7 @@ Always follow software engineering best practices.
 
 
 
-\# MISSION
+# MISSION
 
 
 
@@ -70,7 +70,7 @@ Maintain long-term maintainability.
 
 
 
-\# DEVELOPMENT PRINCIPLES
+# DEVELOPMENT PRINCIPLES
 
 
 
@@ -114,7 +114,7 @@ Keep changes isolated.
 
 
 
-\# PRIORITY
+# PRIORITY
 
 
 
@@ -154,7 +154,7 @@ Never sacrifice architecture for speed.
 
 
 
-\# TECH STACK
+# TECH STACK
 
 
 
@@ -218,7 +218,7 @@ Provider abstraction
 
 
 
-\# PROJECT STRUCTURE
+# PROJECT STRUCTURE
 
 
 
@@ -274,7 +274,7 @@ tests/
 
 
 
-\# PROVIDER SYSTEM
+# PROVIDER SYSTEM
 
 
 
@@ -338,7 +338,7 @@ cancel()
 
 
 
-\# MEMORY
+# MEMORY
 
 
 
@@ -358,7 +358,7 @@ Memory provider should be replaceable.
 
 
 
-\# DATABASE
+# DATABASE
 
 
 
@@ -378,7 +378,7 @@ Use repositories.
 
 
 
-\# UI PRINCIPLES
+# UI PRINCIPLES
 
 
 
@@ -406,7 +406,7 @@ Fast.
 
 
 
-\# SECURITY
+# SECURITY
 
 
 
@@ -442,7 +442,7 @@ Always ask before destructive actions.
 
 
 
-\# CODE STYLE
+# CODE STYLE
 
 
 
@@ -482,7 +482,7 @@ No console spam.
 
 
 
-\# FILE MODIFICATION RULES
+# FILE MODIFICATION RULES
 
 
 

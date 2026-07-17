@@ -6,6 +6,6 @@ export const navigationItems: readonly NavigationItem[] = [
   { workspace: "projects", label: "Projects", available: true },
   { workspace: "tasks", label: "Tasks", available: false },
   { workspace: "memory", label: "Memory", available: false },
-  { workspace: "settings", label: "Settings", available: false },
+  { workspace: "settings", label: "Settings", available: true },
   { workspace: "about", label: "About", available: false },
 ];

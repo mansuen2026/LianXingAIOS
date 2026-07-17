@@ -1,72 +1,109 @@
-# LianXing AI OS
+# LianXing AI OS v2
 
-Desktop foundation built with Tauri 2, React, TypeScript, and Vite.
+**Version:** 2.0 Architecture Refresh  
+**Status:** Active specification and source of truth
 
-## Prerequisites
+## Product definition
+LianXing AI OS is a Windows desktop, voice-first AI operating environment combining an AI core, project intelligence, local knowledge management, authorized file access, and a modular desktop character platform.
 
-- Node.js and npm
-- Rust and Cargo
-- Tauri 2 platform prerequisites for your operating system
+## Design principles
+- Desktop-first, voice-first, local-first, permission-first.
+- Replaceable providers for Chat, STT, TTS, image, embeddings and rendering.
+- AI Core, character, voice, profile and assets are fully decoupled.
+- Conversations, documents, projects, tasks, decisions, risks and memories are distinct records.
+- Important file changes and destructive actions are reviewable and auditable.
 
-## Install
-
-```bash
-npm install
+## Architecture map
+```text
+User -> Desktop Character / Main Workspace -> Conversation Orchestrator
+     -> AI Core | Voice | Knowledge | Project Intelligence
+     -> File Access Manager | Tool Runtime | Character Runtime
 ```
 
-## Run the frontend
-
-```bash
-npm run dev
+## v2 files
+```text
+README.md  PRD.md  Architecture.md  EPIC.md  STORY.md  REVIEW.md
+TASK-039.md ... TASK-043.md
+docs/Knowledge-Engine.md
+docs/File-Access-Manager.md
+docs/Conversation-Document-Center.md
+docs/Project-Intelligence.md
+docs/Character-Platform.md
+docs/Desktop-Runtime.md
+docs/Animation-Library.md
+docs/Security-Permissions.md
 ```
 
-## Run the desktop application
+## Relationship to v1
+TASK-001 through TASK-038 remain historical implementation records unless v2 explicitly replaces their architecture or acceptance criteria. All work beginning with TASK-039 follows v2.
 
-```bash
-npm run tauri dev
-```
+## Execution sequence
+1. TASK-039 Knowledge Engine
+2. TASK-040 Project & Document Center
+3. TASK-041 AI Character Factory
+4. TASK-042 Desktop Character Runtime
+5. TASK-043 Character Ecosystem & v2 Integration
 
-## Build the frontend
+## Current v1 foundation: System Control Center
+The Settings workspace contains the v1 System Control Center. It owns only
+configuration and diagnostics presentation; runtime ownership stays with the
+existing Chat, Voice, TTS, Memory, Codex, Approval, Project Intelligence,
+Conversation and Command Center services.
 
-```bash
-npm run build
-```
+Provider settings are independent. Chat can switch between Mock and DeepSeek,
+STT can switch between Mock STT and Whisper.cpp, and TTS remains local Browser
+Speech. Provider changes are forwarded to the active runtime service without
+restarting the app or silently falling back to another provider.
 
-## Check the Rust project
+Diagnostics normalize subsystem health as PASS, WARNING, ERROR or UNKNOWN for
+DeepSeek, Whisper, Windows Speech, Codex, SQLite, Memory, Voice, Approval and
+Project Intelligence. Whisper.cpp health is reported as separate checks for
+the executable, model, FFmpeg, temporary directory, language, thread count and
+timeout instead of collapsing every failure into one generic message.
 
-```bash
-cd src-tauri
-cargo check
-```
+Privacy boundaries: `.env.example` is a template only and must not contain real
+keys. API keys, tokens, authorization headers, raw environment values, audio
+recordings and hidden configuration paths are not displayed in Settings.
+Approved project roots are entered by the user and shown in shortened form
+after approval.
 
-## DeepSeek development configuration
+## Local wake word
+The optional wake phrase is `憐星`. It is disabled by default and can be enabled
+only after the native health check confirms that Windows has a local Chinese
+speech recognizer and a usable default microphone. Detection uses a constrained
+single-phrase grammar through Windows local speech services; it does not run
+Whisper continuously and does not make network requests.
 
-DeepSeek requests pass through the Tauri Rust backend. The frontend never
-receives the API key or constructs the authorization header.
+Wake listening has a visible status indicator. Sensitivity and cooldown prevent
+low-confidence or duplicate activations. Listening pauses while speech playback
+is active, stops immediately when disabled or when the application exits, and
+resumes after playback. A successful activation emits `WakeActivated`, plays
+`我在`, and transfers microphone ownership to the 45-second voice session.
 
-1. Copy `.env.example` to `.env` and set `DEEPSEEK_API_KEY`, or define
-   `DEEPSEEK_API_KEY` as a user environment variable.
-2. Optionally configure the backend-only base URL, model, and timeout variables
-   shown in `.env.example`.
-3. Restart the Vite and Tauri development processes after changing variables.
-4. Never commit `.env` or any local environment file.
+## 45-second voice conversation
+Wake activation or the manual Start control can open a hands-free voice
+conversation. Microphone ownership moves from WakeWordService to the voice
+conversation state machine, which cycles through recording, transcription,
+active Chat provider processing, active TTS playback, and follow-up listening.
+Only a valid non-empty user transcript resets the 45-second inactivity window.
 
-For packaged applications, provision user-owned keys securely at deployment or
-runtime. Compiling a secret into an executable is not secure. Operating-system
-credential storage is not implemented yet.
+The inactivity timer continues while waiting for speech and pauses during
+transcription, Chat processing, and TTS. Ending, timeout, cancellation, provider
+failure, app minimization, or microphone denial releases capture and returns
+ownership to WakeWordService. Controls are available for mute, immediate
+submission, stopping speech, extending the session, automatic listening, and
+manual end.
 
-## Local Whisper.cpp development configuration
+## Voice interruption and echo controls
+During assistant playback, normal STT recording remains stopped and a local Web
+Audio VAD watches only for speech activity. Confirmed user activity cancels the
+current TTS operation, invalidates the previous turn generation, waits through
+a short output guard interval, and starts a fresh recording. Rapid repeated
+events are idempotent.
 
-Real local speech recognition is optional. Mock STT remains the default.
-
-1. Install a compatible `whisper.cpp` command-line executable and a Whisper
-   model file locally.
-2. Install FFmpeg and make it available on `PATH`, or set `FFMPEG_PATH`.
-3. Set `WHISPER_CPP_PATH` and `WHISPER_MODEL_PATH` in the local `.env` file or
-   as user environment variables. Optional language, thread, and timeout values
-   are listed in `.env.example`.
-4. Restart Tauri, open Chat, and select `Whisper.cpp` under Speech recognition.
-
-Recorded audio is converted and transcribed in the Rust backend. Temporary
-audio, WAV, and transcript files are removed after success, failure,
-cancellation, or timeout and must never be committed.
+VAD reuses the active recorder stream during normal utterances and temporarily
+owns one stream during TTS, so there is never a second recorder. Its adaptive
+energy gate reports speech start, speech end, silence, energy, confidence, and
+health without retaining audio. Transcript similarity filtering rejects strong
+matches to the assistant's last spoken text. These layers reduce echo loops but
+are not full acoustic echo cancellation.

@@ -1,9 +1,12 @@
 import type { ContinuousSessionSnapshot } from "./ConversationSessionManager";
 
 export type ConversationSessionEventType =
-  | "ConversationSessionStarted" | "ConversationTurnStarted" | "ConversationTurnFinished"
-  | "ConversationWaiting" | "ConversationTimeout" | "ConversationEnded"
-  | "ConversationCancelled" | "ConversationRestarted" | "ConversationError";
+  | "VoiceConversationStarted"
+  | "VoiceConversationStateChanged"
+  | "VoiceConversationTurnCompleted"
+  | "VoiceConversationTimedOut"
+  | "VoiceConversationEnded"
+  | "VoiceConversationError";
 
 export interface ConversationSessionEvent {
   type: ConversationSessionEventType;

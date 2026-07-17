@@ -1,0 +1,3 @@
+import type { ApprovalRecord,ApprovalRisk } from "../approval/ApprovalTypes";import type { ApprovalCommandSummary } from "./CommandCenterTypes";
+const order:ApprovalRisk[]=["low","medium","high","critical"];
+export class ApprovalSummary { static create(records:readonly ApprovalRecord[]):ApprovalCommandSummary{const pending=records.filter(r=>r.status==="pending");return{pendingCount:pending.length,highestRisk:pending.reduce<ApprovalRisk|null>((risk,item)=>!risk||order.indexOf(item.riskLevel)>order.indexOf(risk)?item.riskLevel:risk,null),nextExpiry:pending.map(r=>r.expiresAt).sort((a,b)=>Number(a)-Number(b))[0]??null,expiredCount:records.filter(r=>r.status==="expired").length};} }

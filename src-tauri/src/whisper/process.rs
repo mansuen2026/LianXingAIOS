@@ -17,12 +17,16 @@ pub async fn check_health(app: &AppHandle, config: &WhisperConfig) -> Result<(),
     let cache = cache_directory(app, "health")?;
     fs::create_dir_all(&cache)
         .await
-        .map_err(|_| WhisperError::unknown("health"))?;
+        .map_err(|_| WhisperError::health_failed("health"))?;
     let probe = cache.join("health-check.tmp");
     fs::write(&probe, b"health")
         .await
-        .map_err(|_| WhisperError::unknown("health"))?;
+        .map_err(|_| WhisperError::health_failed("health"))?;
     let _ = fs::remove_file(&probe).await;
+
+    fs::File::open(config.model())
+        .await
+        .map_err(|_| WhisperError::model_missing("health"))?;
 
     let mut command = Command::new(config.ffmpeg());
     command.arg("-version");
@@ -33,6 +37,17 @@ pub async fn check_health(app: &AppHandle, config: &WhisperConfig) -> Result<(),
         &mut receiver,
         "health",
         WhisperError::ffmpeg_missing,
+    )
+    .await?;
+
+    let mut whisper = Command::new(config.executable());
+    whisper.arg("--help");
+    run_command(
+        &mut whisper,
+        Duration::from_secs(10),
+        &mut receiver,
+        "health",
+        WhisperError::executable_missing,
     )
     .await
 }

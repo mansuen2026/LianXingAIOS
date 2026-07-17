@@ -1,0 +1,2 @@
+import type { SystemInformationSnapshot } from "./SettingsTypes";
+export function SystemInformation({ value }: { value:SystemInformationSnapshot|null }) { return <article className="settings-card"><h3>System Information</h3><span>Application version: {value?.applicationVersion ?? "Unknown"}</span><span>Rust backend version: {value?.backendVersion ?? "Unknown"}</span><span>Platform: {value?.platform ?? "Unknown"}</span><span>Tauri version: {value?.tauriVersion ?? "Tauri 2"}</span><span>Node version: {value?.nodeVersion ?? "Not available at runtime"}</span></article>; }

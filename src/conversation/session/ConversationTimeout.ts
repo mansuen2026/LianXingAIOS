@@ -1,51 +1,52 @@
-export interface ConversationTimeoutConfig {
-  userIdleTimeoutMs: number;
-  maximumSessionDurationMs: number;
-  speakingTimeoutMs: number;
-  processingTimeoutMs: number;
-}
-
-export const DEFAULT_CONVERSATION_TIMEOUTS: ConversationTimeoutConfig = {
-  userIdleTimeoutMs: 60_000,
-  maximumSessionDurationMs: 30 * 60_000,
-  speakingTimeoutMs: 120_000,
-  processingTimeoutMs: 120_000,
-};
+export const USER_INACTIVITY_TIMEOUT_MS = 45_000;
 
 export class ConversationTimeout {
-  private idleTimer: ReturnType<typeof setTimeout> | null = null;
-  private maximumTimer: ReturnType<typeof setTimeout> | null = null;
-  constructor(readonly config: ConversationTimeoutConfig = DEFAULT_CONVERSATION_TIMEOUTS) {}
+  private timer: ReturnType<typeof setTimeout> | null = null;
+  private deadline: number | null = null;
+  private remaining = USER_INACTIVITY_TIMEOUT_MS;
 
-  startIdle(onTimeout: () => void): void {
-    this.clearIdle();
-    this.idleTimer = setTimeout(onTimeout, this.config.userIdleTimeoutMs);
+  reset(onTimeout: () => void): void {
+    this.clear();
+    this.remaining = USER_INACTIVITY_TIMEOUT_MS;
+    this.start(onTimeout);
   }
 
-  startMaximum(onTimeout: () => void): void {
-    this.clearMaximum();
-    this.maximumTimer = setTimeout(onTimeout, this.config.maximumSessionDurationMs);
+  pause(): void {
+    if (this.deadline !== null) this.remaining = Math.max(0, this.deadline - Date.now());
+    this.clearTimer();
   }
 
-  async processing<T>(operation: Promise<T>): Promise<T> {
-    return withTimeout(operation, this.config.processingTimeoutMs, "Conversation processing timed out.");
+  resume(onTimeout: () => void): void {
+    if (this.timer || this.remaining <= 0) return;
+    this.start(onTimeout);
   }
 
-  async speaking<T>(operation: Promise<T>): Promise<T> {
-    return withTimeout(operation, this.config.speakingTimeoutMs, "Assistant speaking timed out.");
+  extend(onTimeout: () => void): void {
+    this.reset(onTimeout);
   }
 
-  clearIdle(): void { if (this.idleTimer) clearTimeout(this.idleTimer); this.idleTimer = null; }
-  clearMaximum(): void { if (this.maximumTimer) clearTimeout(this.maximumTimer); this.maximumTimer = null; }
-  clearAll(): void { this.clearIdle(); this.clearMaximum(); }
-}
+  clear(): void {
+    this.clearTimer();
+    this.remaining = USER_INACTIVITY_TIMEOUT_MS;
+  }
 
-function withTimeout<T>(operation: Promise<T>, milliseconds: number, message: string): Promise<T> {
-  return new Promise<T>((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error(message)), milliseconds);
-    operation.then(
-      (value) => { clearTimeout(timer); resolve(value); },
-      (error) => { clearTimeout(timer); reject(error); },
-    );
-  });
+  remainingMs(): number {
+    return this.deadline === null ? this.remaining : Math.max(0, this.deadline - Date.now());
+  }
+
+  private start(onTimeout: () => void): void {
+    this.deadline = Date.now() + this.remaining;
+    this.timer = setTimeout(() => {
+      this.timer = null;
+      this.deadline = null;
+      this.remaining = 0;
+      onTimeout();
+    }, this.remaining);
+  }
+
+  private clearTimer(): void {
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = null;
+    this.deadline = null;
+  }
 }

@@ -31,6 +31,21 @@ pub struct WhisperHealthResponse {
     pub configured: bool,
     pub message: String,
     pub provider: String,
+    pub code: Option<String>,
+    pub component: String,
+    pub language: Option<String>,
+    pub threads: Option<usize>,
+    pub timeout_ms: Option<u64>,
+    pub checks: Vec<WhisperHealthCheck>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WhisperHealthCheck {
+    pub id: String,
+    pub label: String,
+    pub status: String,
+    pub message: String,
 }
 
 #[derive(Serialize)]

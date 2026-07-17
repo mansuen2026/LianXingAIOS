@@ -1,5 +1,6 @@
 import type { SpeechProvider } from "./SpeechProvider";
 import { TtsFactory } from "./TtsFactory";
+import { TtsError } from "./TtsTypes";
 import type {
   SpeechPreferences,
   SpeechState,
@@ -14,8 +15,23 @@ export class TtsService {
     return this.provider.health();
   }
 
-  speak(text: string): Promise<void> {
-    return this.provider.speak(text);
+  getProviderName() {
+    return this.provider.name();
+  }
+
+  async speak(text: string): Promise<void> {
+    try {
+      await this.provider.speak(text);
+    } catch (error) {
+      if (error instanceof TtsError) throw error;
+      const unsupported = !(await this.provider.health().catch(() => false));
+      throw new TtsError(
+        unsupported ? "VOICE_UNSUPPORTED" : "VOICE_PLAYBACK_FAILED",
+        unsupported
+          ? "Browser speech playback is not supported."
+          : "The assistant response could not be spoken.",
+      );
+    }
   }
 
   pause(): void {

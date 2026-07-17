@@ -6,7 +6,7 @@ import type {
   StreamingChunk,
 } from "./types";
 
-const MOCK_RESPONSE = "Hello. This is MockProvider.";
+const MOCK_RESPONSE = "你好，我是憐星。目前正在使用本機模擬回覆。";
 
 export class MockProvider implements ChatProvider {
   name(): ProviderName {

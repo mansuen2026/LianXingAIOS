@@ -19,12 +19,20 @@ pub struct WhisperConfig {
 
 impl WhisperConfig {
     pub fn load(request_id: &str) -> Result<Self, WhisperError> {
-        let _ = dotenvy::dotenv();
-        let executable = required_path("WHISPER_CPP_PATH", request_id)?;
+        load_environment();
+        let executable = required_path(
+            "WHISPER_CPP_PATH",
+            request_id,
+            WhisperError::executable_missing,
+        )?;
         if !executable.is_file() {
             return Err(WhisperError::executable_missing(request_id));
         }
-        let model = required_path("WHISPER_MODEL_PATH", request_id)?;
+        let model = required_path(
+            "WHISPER_MODEL_PATH",
+            request_id,
+            WhisperError::model_missing,
+        )?;
         if !model.is_file() {
             return Err(WhisperError::model_missing(request_id));
         }
@@ -53,11 +61,14 @@ impl WhisperConfig {
             .and_then(|value| value.parse::<usize>().ok())
             .filter(|value| (1..=MAX_THREADS).contains(value))
             .unwrap_or(DEFAULT_THREADS);
-        let timeout_ms = env::var("WHISPER_TIMEOUT_MS")
-            .ok()
-            .and_then(|value| value.parse::<u64>().ok())
-            .filter(|value| *value > 0 && *value <= MAX_TIMEOUT_MS)
-            .unwrap_or(DEFAULT_TIMEOUT_MS);
+        let timeout_ms = match env::var("WHISPER_TIMEOUT_MS") {
+            Ok(value) => value
+                .parse::<u64>()
+                .ok()
+                .filter(|value| *value > 0 && *value <= MAX_TIMEOUT_MS)
+                .ok_or_else(|| WhisperError::not_configured(request_id))?,
+            Err(_) => DEFAULT_TIMEOUT_MS,
+        };
 
         Ok(Self {
             executable,
@@ -94,11 +105,30 @@ impl WhisperConfig {
     }
 }
 
-fn required_path(variable: &str, request_id: &str) -> Result<PathBuf, WhisperError> {
+fn load_environment() {
+    let _ = dotenvy::dotenv();
+    if let Some(project_root) = PathBuf::from(env!("CARGO_MANIFEST_DIR")).parent() {
+        let _ = dotenvy::from_path(project_root.join(".env"));
+    }
+    if let Ok(executable) = env::current_exe() {
+        if let Some(directory) = executable.parent() {
+            let _ = dotenvy::from_path(directory.join(".env"));
+            if let Some(parent) = directory.parent() {
+                let _ = dotenvy::from_path(parent.join(".env"));
+            }
+        }
+    }
+}
+
+fn required_path(
+    variable: &str,
+    request_id: &str,
+    missing: fn(&str) -> WhisperError,
+) -> Result<PathBuf, WhisperError> {
     env::var_os(variable)
         .filter(|value| !value.is_empty())
         .map(PathBuf::from)
-        .ok_or_else(|| WhisperError::not_configured(request_id))
+        .ok_or_else(|| missing(request_id))
 }
 
 #[cfg(test)]
@@ -109,14 +139,14 @@ mod tests {
 
     #[test]
     fn missing_configuration_returns_a_safe_error_without_running_a_process() {
+        let result = WhisperConfig::load("health");
         if env::var_os("WHISPER_CPP_PATH").is_some() && env::var_os("WHISPER_MODEL_PATH").is_some()
         {
+            assert!(result.is_ok(), "configured local paths should load");
             return;
         }
 
-        let error = WhisperConfig::load("health")
-            .err()
-            .expect("missing configuration should fail");
+        let error = result.err().expect("missing configuration should fail");
         assert!(matches!(
             error.code.as_str(),
             "WHISPER_NOT_CONFIGURED" | "WHISPER_EXECUTABLE_NOT_FOUND" | "WHISPER_MODEL_NOT_FOUND"

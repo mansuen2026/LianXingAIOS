@@ -1,0 +1,2 @@
+import type { SettingsSnapshot } from "./SettingsTypes";
+export function MemorySettings({ value, onClear }: { value: SettingsSnapshot["memory"]; onClear():void }) { return <article className="settings-card"><h3>Memory</h3><span>Provider: {value.provider}</span><span>Health: {value.health}</span><span>Entry count: {value.entryCount}</span><span>Last update: {value.lastUpdate ?? "None"}</span><button type="button" onClick={onClear}>Clear Mock Memory</button></article>; }

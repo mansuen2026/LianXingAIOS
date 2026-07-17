@@ -1,40 +1,49 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { WakeWordFactory } from "./WakeWordFactory";
+import type { WakeWordConfiguration } from "./WakeWordTypes";
 
-export function useWakeWord(startConversation: () => Promise<void>) {
-  const [engine] = useState(() => WakeWordFactory.create(startConversation));
-  const [snapshot, setSnapshot] = useState(() => engine.getSnapshot());
-  const lifecycleGeneration = useRef(0);
+export function useWakeWord(acknowledge: () => Promise<void>, isTtsSpeaking: boolean) {
+  const [service] = useState(() => WakeWordFactory.create(acknowledge));
+  const [snapshot, setSnapshot] = useState(() => service.getSnapshot());
 
+  useEffect(() => service.subscribe((event) => setSnapshot(event.snapshot)), [service]);
+  useEffect(() => { service.setTtsSpeaking(isTtsSpeaking); }, [isTtsSpeaking, service]);
   useEffect(() => {
-    const generation = ++lifecycleGeneration.current;
-    const unsubscribe = engine.subscribe((event) => setSnapshot(event.snapshot));
-    return () => {
-      unsubscribe();
-      queueMicrotask(() => {
-        if (lifecycleGeneration.current === generation) engine.dispose();
-      });
+    const handleVisibility = () => {
+      if (document.visibilityState === "hidden") void service.pause();
+      else void service.resume();
     };
-  }, [engine]);
+    const handleDeviceChange = () => {
+      const current = service.getSnapshot();
+      if (current.config.enabled) void service.configure({ microphoneDeviceId: "default" });
+    };
+    document.addEventListener("visibilitychange", handleVisibility);
+    navigator.mediaDevices?.addEventListener?.("devicechange", handleDeviceChange);
+    return () => {
+      document.removeEventListener("visibilitychange", handleVisibility);
+      navigator.mediaDevices?.removeEventListener?.("devicechange", handleDeviceChange);
+    };
+  }, [service]);
+  useEffect(() => () => { void service.dispose(); }, [service]);
 
-  const enable = useCallback(async () => {
-    engine.enable();
-    setSnapshot(engine.getSnapshot());
-    try { await engine.startListening(); }
-    catch { setSnapshot(engine.getSnapshot()); }
-  }, [engine]);
-  const disable = useCallback(() => { engine.disable(); setSnapshot(engine.getSnapshot()); }, [engine]);
-  const startListening = useCallback(() => engine.startListening().catch(() => undefined), [engine]);
-  const checkPhrase = useCallback(() => engine.evaluateListening(), [engine]);
+  const run = useCallback(async (operation: () => Promise<void>) => {
+    try { await operation(); } finally { setSnapshot(service.getSnapshot()); }
+  }, [service]);
 
   return {
     ...snapshot,
     isEnabled: snapshot.config.enabled,
-    isListening: snapshot.state === "listening",
-    isCooldown: snapshot.state === "cooldown",
-    enable,
-    disable,
-    startListening,
-    checkPhrase,
+    isListening: snapshot.state === "idle-listening",
+    enable: useCallback(() => run(() => service.enable()), [run, service]),
+    disable: useCallback(() => run(() => service.disable()), [run, service]),
+    pause: useCallback(() => run(() => service.pause()), [run, service]),
+    resume: useCallback(() => run(() => service.resume()), [run, service]),
+    configure: useCallback(
+      (config: Partial<WakeWordConfiguration>) => run(() => service.configure(config)),
+      [run, service],
+    ),
+    test: useCallback(() => run(() => service.test()), [run, service]),
+    claimForConversation: useCallback(() => run(() => service.claimForConversation()), [run, service]),
+    releaseFromConversation: useCallback(() => run(() => service.releaseFromConversation()), [run, service]),
   };
 }

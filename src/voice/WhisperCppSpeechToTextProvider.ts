@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import type {
   SpeechToTextProvider,
+  SpeechToTextHealth,
   SpeechToTextProviderName,
 } from "./SpeechToTextProvider";
 import { VoiceError } from "./VoiceError";
@@ -10,6 +11,12 @@ interface WhisperHealthResponse {
   configured: boolean;
   message: string;
   provider: string;
+  code?: string;
+  component: string;
+  language?: string;
+  threads?: number;
+  timeoutMs?: number;
+  checks?: Array<{ id: string; label: string; status: string; message: string }>;
 }
 
 interface WhisperTranscribeResponse {
@@ -34,11 +41,43 @@ export class WhisperCppSpeechToTextProvider implements SpeechToTextProvider {
   }
 
   async health(): Promise<boolean> {
+    return (await this.healthDetails()).healthy;
+  }
+
+  async healthDetails(): Promise<SpeechToTextHealth> {
     try {
       const response = await invoke<WhisperHealthResponse>("whisper_health");
-      return response.configured;
-    } catch {
-      return false;
+      const health = {
+        healthy: response.configured,
+        provider: this.name(),
+        code: response.code ?? null,
+        component: response.component,
+        message: response.message,
+        language: response.language ?? null,
+        threads: response.threads ?? null,
+        timeoutMs: response.timeoutMs ?? null,
+        checks: (response.checks ?? []).map((check) => ({
+          id: check.id,
+          label: check.label,
+          status: normalizeHealthStatus(check.status),
+          message: check.message,
+        })),
+      };
+      if (isDevelopmentRuntime()) console.info("Whisper health result", health.code ?? "healthy");
+      return health;
+    } catch (error) {
+      if (isDevelopmentRuntime()) console.error("Whisper health request failed");
+      return {
+        healthy: false,
+        provider: this.name(),
+        code: "WHISPER_HEALTH_FAILED",
+        component: "health",
+        message: "Whisper health validation failed.",
+        language: null,
+        threads: null,
+        timeoutMs: null,
+        checks: [],
+      };
     }
   }
 
@@ -47,6 +86,7 @@ export class WhisperCppSpeechToTextProvider implements SpeechToTextProvider {
     const requestId = crypto.randomUUID();
     this.activeRequestId = requestId;
     try {
+      if (isDevelopmentRuntime()) console.info("Whisper transcription invoked");
       const bytes = Array.from(new Uint8Array(await audio.blob.arrayBuffer()));
       const response = await invoke<WhisperTranscribeResponse>("whisper_transcribe", {
         request: {
@@ -82,6 +122,16 @@ export class WhisperCppSpeechToTextProvider implements SpeechToTextProvider {
   }
 }
 
+function normalizeHealthStatus(value: string): "PASS" | "WARNING" | "ERROR" | "UNKNOWN" {
+  return value === "PASS" || value === "WARNING" || value === "ERROR" || value === "UNKNOWN"
+    ? value
+    : "UNKNOWN";
+}
+
+function isDevelopmentRuntime(): boolean {
+  return typeof location !== "undefined" && location.hostname === "localhost" && Boolean(location.port);
+}
+
 function normalizeWhisperError(error: unknown): VoiceError {
   if (error instanceof VoiceError) return error;
   const backend = isBackendError(error) ? error : null;
@@ -94,7 +144,8 @@ function normalizeWhisperError(error: unknown): VoiceError {
     WHISPER_MODEL_NOT_FOUND: "The Whisper model was not found.",
     FFMPEG_NOT_FOUND: "FFmpeg is required for local speech recognition.",
     AUDIO_CONVERSION_FAILED: "The recorded audio could not be prepared.",
-    TIMEOUT: "Local speech recognition took too long.",
+    WHISPER_TIMEOUT: "Local speech recognition took too long.",
+    WHISPER_EXECUTION_FAILED: "Whisper.cpp could not transcribe the recording.",
     EMPTY_TRANSCRIPT: "Local speech recognition returned no text.",
     INVALID_AUDIO: "The recorded audio is not supported.",
   };

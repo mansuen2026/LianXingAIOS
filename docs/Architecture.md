@@ -67,6 +67,11 @@ flowchart TB
     Memory --> MockMemory["MockMemoryProvider"]
     Voice --> BrowserMedia["Browser microphone and MediaRecorder APIs"]
     Voice --> MockSTT["Mock speech-to-text provider"]
+    Tooling["Tool calling framework"] --> ToolRegistry["Tool registry and policy"]
+    ToolRegistry --> ProjectIntel["Project intelligence tools"]
+    ToolRegistry --> MemoryTools["Memory and settings read tools"]
+    Workflow["Deterministic workflow engine"] --> Tooling
+    Agents["Deterministic multi-agent orchestrator"] --> Workflow
 
     Future["Future modules"] -. "must use contracts" .-> Services
 ```
@@ -90,7 +95,9 @@ Dashboard workspace is implemented. Other workspace entries render a
 Tauri is the native boundary. The current capability set contains the standard
 core permissions and SQL plugin permissions plus narrow DeepSeek commands.
 Voice input uses browser media APIs and adds no native plugin permission. There
-are no shell or unrestricted filesystem capabilities.
+are no shell or unrestricted filesystem plugin capabilities. Project
+intelligence uses dedicated internal Rust commands for one user-approved root;
+it does not expose generic filesystem or process access to the frontend.
 
 ### SQLite
 
@@ -139,9 +146,268 @@ and returns only transcript metadata.
 Recorded audio is never uploaded, logged, or written to SQLite. Local Whisper
 transcription uses the application cache only for bounded temporary input, WAV,
 and transcript files; all are deleted on success, error, cancellation, and
-timeout. Voice state stays local to the voice hook and service; it is not Chat
-state, ChatProvider state, or global AppState. Wake word, continuous listening,
-playback, and text-to-speech are future capabilities.
+timeout. Voice state stays local to the voice and conversation services; it is
+not ChatProvider state or global AppState. Wake word and continuous listening
+remain outside the production voice loop.
+
+### Voice Conversation
+
+The end-to-end voice loop reuses one `VoiceInputService` owned by
+`ConversationManager`: browser recording is transcribed by the selected Mock or
+local Whisper provider, the transcript is sent automatically through
+`ChatEngine`, the assistant message is displayed, and `TtsService` plays it
+through the browser SpeechSynthesis API. Audio and transcripts remain
+process-local and are not persisted.
+
+Conversation state advances deterministically through listening, processing,
+thinking, speaking, and ready/error/cancelled states. Starting a new turn
+interrupts current speech. Cancellation propagates to recording, transcription,
+chat providers that support cancellation, and speech playback. Browser speech
+supports rate, pitch, volume, and future voice selection through provider
+preferences. Available voices and playback behavior depend on the host browser
+and operating-system voice installation.
+
+Chat, STT, and TTS provider selection are independent. Changing the selected
+STT provider replaces the provider held by the existing `VoiceInputService`
+without replacing its recorder or restarting the application. Mock STT runs
+only when explicitly selected; Whisper failures are surfaced and never trigger
+a fallback. Native Whisper health returns a safe structured result covering the
+configured executable, readable model, FFmpeg invocation, writable temporary
+directory, language, and bounded timeout. Development diagnostics log provider
+identity and health/invocation outcomes only, never audio, transcripts, paths,
+credentials, or authorization data.
+
+### System Control Center
+
+The Settings workspace is a configuration layer owned by `src/settings/`.
+`SettingsService` aggregates existing Chat, Voice, TTS, Codex, Project
+Intelligence, Memory, Approval, and SQLite services; it does not reproduce their
+business logic. Provider switching and project-root changes are forwarded to
+the owning runtime service. React settings cards contain presentation and user
+input only.
+
+`HealthCheckService` and `DiagnosticsService` normalize subsystem availability
+as PASS, WARNING, ERROR, or UNKNOWN. One manual refresh and one ten-second
+polling loop are owned by `useSettings`; polling exists only while Settings is
+visible, page-hidden intervals are skipped, and a newer refresh generation makes
+older unfinished refreshes unable to overwrite the UI. A narrow native
+`system_information` command returns non-sensitive application/backend version
+and platform metadata. No environment variables, secret values, API keys,
+tokens, executable paths, telemetry, repair actions, or configuration migration
+are exposed.
+
+Whisper.cpp diagnostics are deliberately component-level. The Rust health
+command checks the configured executable, executable runnable probe, model
+presence, model readability, FFmpeg probe, writable temporary directory,
+language, thread count, and timeout. The frontend displays these checks without
+showing executable paths, model paths, raw environment variables, audio, or
+transcripts.
+
+### Local Wake Word
+
+`src/wakeword/` owns an independent `WakeWordProvider`, `WakeWordService`,
+`WakeWordStateMachine`, factory, and React hook. The current provider uses a
+narrow Tauri command boundary backed by Windows `System.Speech` with a
+single-phrase grammar for `憐星`. The provider is replaceable and does not depend
+on Chat, Whisper, Memory, workflows, or project automation.
+
+The Rust boundary owns the recognizer process and terminates it on stop,
+disable, replacement, and application exit. It emits only confidence and
+detection time. The service owns deterministic transitions, cancellation
+generations, cooldown, duplicate suppression, TTS pause/resume behavior, and
+the `WakeActivated` application event. Ambient audio and surrounding speech do
+not cross the command boundary.
+
+### 45-Second Voice Conversation
+
+`src/conversation/session/ConversationSessionManager.ts` is the authoritative
+state machine for hands-free sessions. Its states are asleep, waking, listening,
+recording, transcribing, thinking, speaking, waiting-for-follow-up, ending, and
+error. UI reads the state machine snapshot and does not derive a parallel state.
+
+WakeWordService explicitly yields microphone ownership before a session starts.
+The conversation captures bounded utterance windows through the active
+VoiceInputService, uses the selected STT and Chat providers without fallback,
+and plays responses through the active TTS service. On every terminal path it
+cancels current work, releases the recorder, and returns ownership to
+WakeWordService.
+
+ConversationTimeout owns one 45-second user-inactivity timer. It resets only
+after accepted user speech, remains active while waiting or recording, and
+pauses during transcription, Chat processing, and speech playback. Operation
+generations prevent a cancelled session or stopped playback from continuing a
+stale turn.
+
+### Voice Activity and Interruption
+
+`src/vad/` defines a replaceable VoiceActivityProvider and a local Web Audio
+implementation. During recording it analyzes the same MediaStream already
+owned by VoiceRecorder. During TTS, when normal recording is stopped, it owns
+one temporary echo-constrained microphone stream for barge-in detection. It
+never opens alongside another active capture stream.
+
+The provider emits speech-started, speech-ended, activity, and normalized error
+events with energy, confidence, and silence duration. Speech-ended closes
+bounded utterances. Speech-started during TTS transitions the authoritative
+conversation state through interrupted and recovering, stops TTS, cancels
+provider work, invalidates the turn generation, applies a post-output guard,
+and begins a fresh recording.
+
+Echo controls are layered: an explicit output-speaking state, no normal STT
+during TTS, adaptive VAD calibration, a post-TTS guard interval, transcript
+similarity rejection, and WakeWordService microphone ownership. This is echo
+risk reduction, not an acoustic echo cancellation implementation.
+
+### Windows Mandarin Speech Playback
+
+Desktop speech playback defaults to the native Windows Speech provider through
+a narrow Tauri command boundary. It prefers an installed `zh-CN` voice, then
+the local `zh-TW` Mandarin voice. Text is passed through process stdin rather
+than interpolated into a command, and cancellation terminates the owned speech
+process. Browser Speech remains a replaceable provider but is not the Windows
+desktop default.
+
+### Project Intelligence
+
+Project intelligence is a local, read-only boundary for inspecting one project
+directory explicitly approved by the user. The canonical root is stored only in
+Tauri managed process state and is never persisted. React accesses the feature
+through `ProjectIntelligenceService` and six narrow IPC commands; it cannot read
+files or launch processes directly.
+
+Rust owns bounded recursive metadata scanning, deterministic planning-document
+parsing, and repository status. Scans ignore secrets, generated directories,
+symbolic links, and junction escapes, and enforce limits for files,
+directories, depth, and returned metadata. No project file contents are
+returned by the scanner.
+
+Repository status invokes the exact `git` executable without a shell, uses only
+fixed read-only argument arrays, runs only inside the approved canonical root,
+limits output, and applies a timeout. The frontend cannot supply Git commands
+or arguments. Git writes, arbitrary file reads, project modification,
+background monitoring, network access, and automatic discovery are not part of
+this boundary. TASK-027 may depend on these read-only Project Scanner, Task
+Summary, and Repository Status capabilities but must not bypass this service.
+
+### Tool Calling
+
+Tool calling is a provider-independent local framework owned by `src/tools/`.
+It defines tool metadata, categories, parameters, permissions, routing,
+execution, policy checks, result normalization, health checks, and a developer
+panel for manual inspection. The framework is local-only and does not add
+telemetry, cloud execution, background services, browser automation, shell
+execution, or Git write capability.
+
+`ToolRouter` is the application-facing entry point. It resolves a registered
+tool, validates declared parameters, applies `ToolPolicy`, delegates execution
+to `ToolExecutor`, and returns a normalized `ToolResult`. Read-only tools are
+allowed by default. Write tools require explicit user confirmation. Dangerous
+and process-execution tools are not implemented.
+
+The initial built-in tools are read-only placeholders for Project Scanner,
+Project Health, Task Summary, Repository Status, Memory Search, and Settings
+Reader. Project and repository tools delegate to the existing approved-root
+Project Intelligence service. Memory Search delegates to `MemoryService`.
+Settings Reader reads only one explicit non-secret setting key and refuses
+secret-like keys.
+
+Conversation may request tool execution through `ConversationManager`, but
+`ChatEngine` remains AI-only and does not directly route tools. LLM-requested
+tool calls must remain validated by the router and controlled by the user.
+
+### Workflow Engine
+
+The local workflow foundation is owned by `src/workflow/`. `WorkflowEngine`
+controls deterministic lifecycle transitions, sequential step execution,
+conditional steps, bounded retry, timeout, cancellation, progress, and
+in-memory checkpoints. `WorkflowRegistry` contains only statically registered
+definitions; dynamic loading and scheduling are not supported.
+
+Workflow steps invoke registered tools through `ToolRouter`. They do not call
+AI providers, access project files, issue shell commands, write Git state, or
+automate the operating system or browser. Built-in definitions cover Project
+Scan, Project Health Review, Task Summary, Memory Lookup, and deterministic
+Conversation Summary. Workflow context and checkpoints remain process-local;
+there is no cloud execution, telemetry, or workflow persistence.
+
+### Multi-Agent Orchestrator
+
+The local agent coordination foundation is owned by `src/agents/`. LianXing is
+the sole executive assistant and the only user-facing participant. The
+`MultiAgentOrchestrator` deterministically maps declared task types to eligible
+registered agents, delegates through `AgentCoordinator`, and returns normalized
+single-agent, multi-agent, partial, timeout, cancellation, and failure results
+to the executive boundary.
+
+Project AI, Research AI, and Creative AI are fixed placeholder adapters over
+approved Workflow Engine definitions. They do not reason autonomously or gain
+direct access to providers, files, SQLite, Git, shells, browsers, or users.
+Policy bounds concurrency, timeout, retry, and cancellation propagation. Agent
+registration is static, coordination is local, and there is no telemetry,
+dynamic agent creation, free-form agent messaging, or cloud orchestration.
+
+### Codex Execution Boundary
+
+The Projects workspace accesses locally installed Codex only through
+`CodexExecutionService` and four narrow Tauri commands. Rust resolves and
+verifies the native Codex executable, owns the process, constructs the fixed
+non-interactive invocation, passes the approved task through stdin, and fixes
+the working directory to the existing canonical project-intelligence root.
+React cannot supply an executable, command array, environment, or working
+directory and cannot spawn a process.
+
+Execution requires a short-lived in-memory approval record bound to request ID,
+canonical root, title, and SHA-256 prompt hash. Approvals are single-use. Only
+one execution can be active, and Rust enforces timeout, cancellation, bounded
+stdout/stderr, basic secret redaction, status reporting, registry cleanup, and
+shutdown cancellation. The bridge exposes no generic shell and performs no
+automatic Git add, commit, push, reset, clean, branch, tag, or pull-request
+operation. Prompts and execution history are not persisted or sent to LianXing
+telemetry; Codex network behavior remains governed by the installed product.
+
+### Unified Approval Boundary
+
+All sensitive-action approval state is process-local and backend-authoritative
+in `src-tauri/src/approval/`. The React `src/approval/` modules provide policy
+presentation, IPC adaptation, observable UI state, and the Approval Center; they
+cannot issue or consume an execution authorization by setting a boolean.
+
+The backend binds every record to its approval ID, category, canonical project
+root, action type, and canonical action payload with SHA-256. Records have
+explicit pending, approved, rejected, expired, consumed, cancelled, and
+superseded transitions. Approvals are bounded to 500 records, expire after ten
+minutes by default, remain single-use, and are never persisted or synchronized.
+Critical policy types have a shorter expiry and a future explicit-phrase field,
+but no critical execution path is enabled by this foundation.
+
+Codex is the only fully integrated source module. Preparing a Codex task creates
+a unified high-risk approval; Approval Center can approve, reject, cancel, or
+supersede it; and Rust recomputes the exact prompt/root binding and consumes the
+record immediately before process startup. Editing creates a new request and
+invalidates the previous approval. Future file, Git, paid API, external-system,
+project-state, and sensitive-settings actions must integrate with this boundary
+before execution, but TASK-031 does not implement those actions.
+
+### Project Command Center
+
+Dashboard is the default Project Command Center and aggregates read-only status
+through `src/command-center/CommandCenterService.ts`. It concurrently reads
+existing Project, Conversation, Approval, Codex, Memory, Voice, provider-health,
+SQLite, and Project Intelligence boundaries and normalizes unavailable sources
+without blocking the complete dashboard.
+
+The React hook owns one five-second polling interval while Dashboard is visible,
+prevents overlapping refreshes, stops polling when another workspace is active,
+and supports manual refresh. Dashboard state is process-local presentation state
+and is not persisted. Build and test status remain unknown unless a future
+approved read-only source provides them; Command Center never launches shell,
+Git, Codex, workflows, voice recording, or approval actions.
+
+`AttentionEngine` applies deterministic rules to missing project roots, pending
+or expired approvals, active Codex tasks, offline health sources, unavailable
+memory, and project warnings. It does not call AI or create notifications. The
+Command Center displays compact summaries only and does not expose conversation
+prompts, memory contents, credentials, or hidden environment configuration.
 
 ### Future Modules
 
@@ -189,6 +455,10 @@ LianXingAIOS/
 - `src/voice/` owns microphone permission and device handling, recording,
   local voice state, the STT contract, Mock and optional local Whisper
   transcription providers, factory, and UI hook.
+- `src/workflow/` owns deterministic workflow definitions, context, lifecycle,
+  sequential execution, registry, factory, events, checkpoints, and UI hook.
+- `src/agents/` owns agent contracts, static registration, deterministic
+  capability routing, policy, coordination, normalized aggregation, and UI hook.
 - `src/components/` is reserved for reusable presentation components. It is not
   present in the Sprint 1 implementation and must not contain business logic.
 - `src/services/` is reserved for application-level orchestration services.
@@ -389,6 +659,38 @@ document:
     unless a future approved task defines that behavior.
 17. Voice state and speech-to-text providers remain independent from Chat,
     ChatProvider, Memory, repositories, and global AppState.
+18. Project inspection requires explicit root approval and must remain inside
+    the canonical root through the dedicated Rust project-intelligence module.
+19. Frontend code must not access the filesystem, spawn processes, or construct
+    Git commands. Repository inspection uses only the fixed read-only Rust Git
+    operations documented above.
+20. Tool calls must be registered, policy-checked, and routed through
+    `ToolRouter`; UI, providers, and ChatEngine must not execute arbitrary local
+    capabilities directly.
+21. Tool implementations must not expose secrets, execute unrestricted commands,
+    write files, automate browsers, perform Git writes, or bypass the
+    approved-root project-intelligence boundary.
+22. Workflow steps must execute deterministic registered capabilities through
+    `ToolRouter`; workflows must not call AI providers or privileged platform
+    capabilities directly.
+23. Workflow execution remains sequential and local. Autonomous planning,
+    multi-agent orchestration, scheduling, dynamic loading, and workflow cloud
+    persistence require separately approved architecture changes.
+24. LianXing remains the only user-facing assistant. Sub-agents return typed
+    results to the orchestrator and must not communicate with users directly.
+25. Agents may invoke only approved Workflow Engine capabilities. They must not
+    bypass `ToolRouter` or access providers, persistence, files, processes, Git,
+    browser automation, or operating-system automation directly.
+26. Codex execution must use the existing approved-root state, an exact
+    single-use approval, a verified native executable, fixed backend arguments,
+    and direct Rust process ownership. Generic shell access and automatic Git
+    writes are prohibited.
+27. Sensitive or write-capable actions must use the unified backend approval
+    registry. Frontend state is presentation only and cannot authorize action.
+28. Approval records must be exact-action and exact-root bound, expiring,
+    single-use, bounded, process-local, and free of secrets.
+29. Command Center is read-only aggregation. It must not execute capabilities,
+    mutate domain state, approve requests, or introduce overlapping polling.
 
 ## 10. Future Roadmap
 

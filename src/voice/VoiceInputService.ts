@@ -1,4 +1,5 @@
 import type { SpeechToTextProvider } from "./SpeechToTextProvider";
+import type { SpeechToTextHealth } from "./SpeechToTextProvider";
 import { VoiceError, normalizeVoiceError } from "./VoiceError";
 import { VoiceRecorder } from "./VoiceRecorder";
 import type {
@@ -119,13 +120,21 @@ export class VoiceInputService {
 
   cancelRecording(): void {
     this.ensureNotDisposed();
-    if (this.status.state !== "recording") return;
+    if (this.status.state !== "recording" && this.status.state !== "processing") return;
     this.stopDurationUpdates();
     this.recorder.cancel();
     this.speechToText.cancel();
     this.lastRecording = null;
     this.update({ state: "cancelled", durationMs: 0, result: null, error: null });
     this.update({ state: "ready" });
+  }
+
+  getProviderName() { return this.speechToText.name(); }
+
+  async providerHealthDetails(): Promise<SpeechToTextHealth> {
+    if (this.speechToText.healthDetails) return this.speechToText.healthDetails();
+    const healthy = await this.speechToText.health();
+    return { healthy, provider: this.speechToText.name(), code: healthy ? null : "WHISPER_HEALTH_FAILED", component: "health", message: healthy ? "Speech recognition is available." : "Speech recognition is unavailable.", language: null, threads: null, timeoutMs: null, checks: [] };
   }
 
   async transcribeLastRecording(): Promise<VoiceInputResult> {
@@ -151,6 +160,10 @@ export class VoiceInputService {
 
   getStatus(): VoiceInputStatus {
     return { ...this.status };
+  }
+
+  getActiveAudioStream(): MediaStream | null {
+    return this.recorder.getActiveStream();
   }
 
   clearError(): void {

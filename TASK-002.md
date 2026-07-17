@@ -1,4 +1,4 @@
-\# TASK-002.md
+# TASK-002.md
 
 
 
@@ -62,7 +62,7 @@ Estimated Time
 
 
 
-\# Goal
+# Goal
 
 
 
@@ -98,7 +98,7 @@ Only UI.
 
 
 
-\# Objective
+# Objective
 
 
 
@@ -118,7 +118,7 @@ Only static layout.
 
 
 
-\# Layout
+# Layout
 
 
 
@@ -160,7 +160,7 @@ The application must contain
 
 
 
-\# Top Navigation
+# Top Navigation
 
 
 
@@ -196,7 +196,7 @@ Only UI.
 
 
 
-\# Left Panel
+# Left Panel
 
 
 
@@ -248,7 +248,7 @@ No click action.
 
 
 
-\# Center
+# Center
 
 
 
@@ -288,7 +288,7 @@ Static data only.
 
 
 
-\# Right Panel
+# Right Panel
 
 
 
@@ -324,7 +324,7 @@ No functionality.
 
 
 
-\# Bottom
+# Bottom
 
 
 
@@ -356,7 +356,7 @@ Buttons do nothing.
 
 
 
-\# Style
+# Style
 
 
 
@@ -412,7 +412,7 @@ Use simple CSS.
 
 
 
-\# Allowed Files
+# Allowed Files
 
 
 
@@ -444,7 +444,7 @@ CSS modules if necessary.
 
 
 
-\# Forbidden
+# Forbidden
 
 
 
@@ -496,7 +496,7 @@ Animation library
 
 
 
-\# Validation
+# Validation
 
 
 
@@ -520,7 +520,7 @@ No errors.
 
 
 
-\# Acceptance Criteria
+# Acceptance Criteria
 
 
 
@@ -572,7 +572,7 @@ No additional features.
 
 
 
-\# Review
+# Review
 
 
 
@@ -604,7 +604,7 @@ No unnecessary code
 
 
 
-\# Output
+# Output
 
 
 

@@ -1,4 +1,19 @@
-export type SpeechProviderName = "mock-speech" | "system-speech";
+export type SpeechProviderName = "mock-speech" | "browser-speech" | "windows-speech";
+export type TtsErrorCode =
+  | "VOICE_PLAYBACK_FAILED"
+  | "VOICE_UNSUPPORTED"
+  | "VOICE_INTERRUPTED"
+  | "UNKNOWN_VOICE_ERROR";
+
+export class TtsError extends Error {
+  constructor(
+    readonly code: TtsErrorCode,
+    readonly safeMessage: string,
+  ) {
+    super(safeMessage);
+    this.name = "TtsError";
+  }
+}
 
 export type SpeechStatus = "idle" | "speaking" | "paused" | "error" | "unsupported";
 
@@ -26,7 +41,7 @@ export type SpeechStateListener = (state: SpeechState) => void;
 
 export const DEFAULT_SPEECH_PREFERENCES: SpeechPreferences = {
   voice: null,
-  language: null,
+  language: "zh-CN",
   rate: 1,
   pitch: 1,
   volume: 1,

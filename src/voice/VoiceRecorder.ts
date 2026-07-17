@@ -47,6 +47,10 @@ export class VoiceRecorder {
     return this.startedAt > 0 ? Math.min(Date.now() - this.startedAt, MAX_RECORDING_DURATION_MS) : 0;
   }
 
+  getActiveStream(): MediaStream | null {
+    return this.stream;
+  }
+
   async getPermissionState(): Promise<MicrophonePermissionState> {
     if (!this.isSupported()) return "unsupported";
     if (!navigator.permissions?.query) return "unknown";

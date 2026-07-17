@@ -1,26 +1,56 @@
-export type WakeWordState = "disabled" | "idle" | "listening" | "detected" | "cooldown" | "error";
+export type WakeWordState =
+  | "disabled"
+  | "initializing"
+  | "idle-listening"
+  | "detected"
+  | "paused"
+  | "error";
 
 export interface WakeWordConfiguration {
-  wakePhrase: string;
   enabled: boolean;
-  cooldownMs: number;
+  wakePhrase: "憐星";
   sensitivity: number;
-  autoStartConversation: boolean;
+  cooldownMs: number;
+  microphoneDeviceId: "default";
+  bargeIn: boolean;
+}
+
+export interface WakeWordHealth {
+  healthy: boolean;
+  provider: string;
+  message: string;
+  recognizer: string | null;
+  microphone: string | null;
+  localOnly: true;
+}
+
+export interface WakeWordDetection {
+  confidence: number;
+  detectedAt: string;
 }
 
 export interface WakeWordSnapshot {
   state: WakeWordState;
   config: WakeWordConfiguration;
+  health: WakeWordHealth | null;
   lastDetectedAt: string | null;
-  cooldownEndsAt: string | null;
   error: string | null;
 }
 
-export interface WakeWordAudioSource {
-  start(): Promise<void>;
-  stop(): Promise<string>;
-  cancel(): void;
-  dispose(): void;
-}
+export type WakeWordProviderEvent =
+  | { type: "detected"; detection: WakeWordDetection }
+  | { type: "error"; message: string };
 
-export type ConversationStartTrigger = () => Promise<void>;
+export type WakeWordProviderListener = (event: WakeWordProviderEvent) => void;
+
+export interface WakeWordProvider {
+  readonly name: string;
+  initialize(config: WakeWordConfiguration): Promise<WakeWordHealth>;
+  start(): Promise<void>;
+  stop(): Promise<void>;
+  pause(): Promise<void>;
+  resume(): Promise<void>;
+  health(): Promise<WakeWordHealth>;
+  subscribe(listener: WakeWordProviderListener): () => void;
+  dispose(): Promise<void>;
+}

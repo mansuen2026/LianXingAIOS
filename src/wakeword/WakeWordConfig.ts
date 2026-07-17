@@ -1,24 +1,24 @@
 import type { WakeWordConfiguration } from "./WakeWordTypes";
 
 export const DEFAULT_WAKE_WORD_CONFIG: WakeWordConfiguration = {
-  wakePhrase: "憐星",
   enabled: false,
+  wakePhrase: "憐星",
+  sensitivity: 0.72,
   cooldownMs: 5_000,
-  sensitivity: 0.85,
-  autoStartConversation: true,
+  microphoneDeviceId: "default",
+  bargeIn: false,
 };
 
 export function normalizeWakeWordConfig(
-  config: Partial<WakeWordConfiguration>,
+  input: Partial<WakeWordConfiguration>,
   current: WakeWordConfiguration = DEFAULT_WAKE_WORD_CONFIG,
 ): WakeWordConfiguration {
-  const wakePhrase = (config.wakePhrase ?? current.wakePhrase).trim();
-  if (!wakePhrase) throw new Error("Wake phrase must not be empty.");
   return {
-    wakePhrase,
-    enabled: config.enabled ?? current.enabled,
-    cooldownMs: Math.max(0, Math.floor(config.cooldownMs ?? current.cooldownMs)),
-    sensitivity: Math.min(1, Math.max(0.5, config.sensitivity ?? current.sensitivity)),
-    autoStartConversation: config.autoStartConversation ?? current.autoStartConversation,
+    ...current,
+    ...input,
+    wakePhrase: "憐星",
+    microphoneDeviceId: "default",
+    sensitivity: Math.min(0.95, Math.max(0.5, input.sensitivity ?? current.sensitivity)),
+    cooldownMs: Math.min(60_000, Math.max(1_000, Math.floor(input.cooldownMs ?? current.cooldownMs))),
   };
 }

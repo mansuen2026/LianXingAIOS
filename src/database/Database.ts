@@ -1,5 +1,6 @@
 import SqlDatabase from "@tauri-apps/plugin-sql";
 import type { DatabaseConfig, DatabaseValue } from "./types";
+import { runMigrations } from "./Migrations";
 
 const SQLITE_PREFIX = "sqlite:";
 
@@ -25,6 +26,18 @@ export class Database {
 
   async select<T>(statement: string, values: DatabaseValue[] = []): Promise<T> {
     return this.connection.select<T>(statement, values);
+  }
+
+  async transaction<T>(operation: () => Promise<T>): Promise<T> {
+    await this.execute("BEGIN IMMEDIATE");
+    try {
+      const result = await operation();
+      await this.execute("COMMIT");
+      return result;
+    } catch (error) {
+      await this.execute("ROLLBACK").catch(() => undefined);
+      throw error;
+    }
   }
 
   private async initialize(): Promise<void> {
@@ -72,5 +85,6 @@ export class Database {
     )`);
     await this.execute("CREATE INDEX IF NOT EXISTS idx_tasks_project ON tasks(project_id)");
     await this.execute("CREATE INDEX IF NOT EXISTS idx_milestones_project ON milestones(project_id)");
+    await runMigrations(this);
   }
 }

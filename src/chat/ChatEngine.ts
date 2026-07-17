@@ -8,6 +8,7 @@ import { ChatSession } from "./ChatSession";
 import type { ChatError, ChatSendResult } from "./ChatTypes";
 
 export class ChatEngine {
+  private activeProvider: ReturnType<typeof ProviderFactory.create> | null = null;
   async sendMessage(
     session: ChatSession,
     content: string,
@@ -31,14 +32,28 @@ export class ChatEngine {
     };
     session.addMessage(userMessage);
 
+    const provider = ProviderFactory.create(providerName);
     try {
-      const provider = ProviderFactory.create(providerName);
-      const response = await provider.chat(session.messages);
+      this.activeProvider = provider;
+      const response = await provider.chat([
+        {
+          role: "system",
+          content: "請預設使用繁體中文回答。只有使用者明確要求其他語言時才切換語言。",
+        },
+        ...session.messages,
+      ]);
       session.addMessage(response.message);
       return { message: response.message, error: null };
     } catch (error) {
       return { message: null, error: normalizeChatError(error) };
+    } finally {
+      if (this.activeProvider === provider) this.activeProvider = null;
     }
+  }
+
+  cancel(): void {
+    this.activeProvider?.cancel();
+    this.activeProvider = null;
   }
 }
 

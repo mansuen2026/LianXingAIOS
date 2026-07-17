@@ -60,13 +60,17 @@ impl WhisperError {
     pub fn transcription_failed(request_id: &str) -> Self {
         Self::new(
             request_id,
-            "TRANSCRIPTION_FAILED",
+            "WHISPER_EXECUTION_FAILED",
             "Local speech recognition failed",
         )
     }
 
     pub fn timeout(request_id: &str) -> Self {
-        Self::new(request_id, "TIMEOUT", "Local speech recognition timed out")
+        Self::new(
+            request_id,
+            "WHISPER_TIMEOUT",
+            "Local speech recognition timed out",
+        )
     }
 
     pub fn cancelled(request_id: &str) -> Self {
@@ -94,6 +98,14 @@ impl WhisperError {
             request_id,
             "UNKNOWN_STT_ERROR",
             "Local speech recognition could not be completed",
+        )
+    }
+
+    pub fn health_failed(request_id: &str) -> Self {
+        Self::new(
+            request_id,
+            "WHISPER_HEALTH_FAILED",
+            "Local speech recognition health validation failed",
         )
     }
 }

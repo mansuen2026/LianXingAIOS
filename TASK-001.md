@@ -1,12 +1,12 @@
-\# TASK-001.md
+# TASK-001.md
 
 
 
-\# Project LianXing AI OS
+# Project LianXing AI OS
 
 
 
-\## Task Information
+## Task Information
 
 
 
@@ -50,7 +50,7 @@
 
 
 
-\# Objective
+# Objective
 
 
 
@@ -82,7 +82,7 @@ Do not implement any business feature.
 
 
 
-\# Current Task Only
+# Current Task Only
 
 
 
@@ -114,7 +114,7 @@ Stop immediately after completing this task.
 
 
 
-\# Required Home Screen
+# Required Home Screen
 
 
 
@@ -158,7 +158,7 @@ No AI provider.
 
 
 
-\# Allowed Changes
+# Allowed Changes
 
 
 
@@ -196,7 +196,7 @@ Do not create future feature modules.
 
 
 
-\# Explicitly Excluded
+# Explicitly Excluded
 
 
 
@@ -252,11 +252,11 @@ Do not install dependencies unrelated to basic Tauri startup.
 
 
 
-\# Implementation Requirements
+# Implementation Requirements
 
 
 
-\## Frontend
+## Frontend
 
 
 
@@ -280,7 +280,7 @@ Do not create unnecessary components.
 
 
 
-\## Desktop
+## Desktop
 
 
 
@@ -296,7 +296,7 @@ Do not add plugins.
 
 
 
-\## Styling
+## Styling
 
 
 
@@ -320,7 +320,7 @@ Do not use remote fonts or assets.
 
 
 
-\# Validation Commands
+# Validation Commands
 
 
 
@@ -378,7 +378,7 @@ from the correct Rust project directory when applicable.
 
 
 
-\# Acceptance Criteria
+# Acceptance Criteria
 
 
 
@@ -418,7 +418,7 @@ This task passes only when all conditions are true:
 
 
 
-\# Failure Handling
+# Failure Handling
 
 
 
@@ -460,7 +460,7 @@ If project initialization partially fails:
 
 
 
-\# Review Requirements
+# Review Requirements
 
 
 
@@ -490,7 +490,7 @@ Pay particular attention to:
 
 
 
-\# Required Final Response
+# Required Final Response
 
 
 
@@ -498,7 +498,7 @@ Use exactly this structure:
 
 
 
-\## Task Summary
+## Task Summary
 
 
 
@@ -506,7 +506,7 @@ Briefly describe what was created.
 
 
 
-\## Files Modified
+## Files Modified
 
 
 
@@ -514,7 +514,7 @@ List created and modified files.
 
 
 
-\## Validation
+## Validation
 
 
 
@@ -522,7 +522,7 @@ List every command run and its result.
 
 
 
-\## Review Result
+## Review Result
 
 
 
@@ -538,7 +538,7 @@ Use one value only:
 
 
 
-\## Remaining Work
+## Remaining Work
 
 
 

@@ -1,6 +1,7 @@
 import type { SpeechProvider } from "./SpeechProvider";
 import {
   DEFAULT_SPEECH_PREFERENCES,
+  TtsError,
   type SpeechPreferences,
   type SpeechState,
   type SpeechStateListener,
@@ -17,7 +18,7 @@ export class SystemSpeechProvider implements SpeechProvider {
   private disposed = false;
 
   name() {
-    return "system-speech" as const;
+    return "browser-speech" as const;
   }
 
   async health(): Promise<boolean> {
@@ -27,6 +28,7 @@ export class SystemSpeechProvider implements SpeechProvider {
   async speak(text: string): Promise<void> {
     const content = text.trim();
     if (!content) return;
+    this.stop();
     const synthesis = this.requireSynthesis();
     const utterance = new SpeechSynthesisUtterance(content);
     this.configureUtterance(utterance, synthesis.getVoices());
@@ -45,9 +47,9 @@ export class SystemSpeechProvider implements SpeechProvider {
           resolve();
           return;
         }
-        const message = "System speech could not play this message.";
+        const message = "Browser speech could not play this message.";
         this.update({ status: "error", error: message });
-        reject(new Error(message));
+        reject(new TtsError("VOICE_PLAYBACK_FAILED", message));
       };
       synthesis.speak(utterance);
     });
@@ -133,8 +135,9 @@ export class SystemSpeechProvider implements SpeechProvider {
   private requireSynthesis(): SpeechSynthesis {
     const synthesis = this.synthesis();
     if (!synthesis || typeof globalThis.SpeechSynthesisUtterance !== "function") {
-      this.update({ status: "unsupported", error: "System speech is not supported." });
-      throw new Error("System speech is not supported.");
+      const message = "Browser speech is not supported.";
+      this.update({ status: "unsupported", error: message });
+      throw new TtsError("VOICE_UNSUPPORTED", message);
     }
     if (this.disposed) throw new Error("System speech is no longer available.");
     return synthesis;
@@ -145,7 +148,12 @@ export class SystemSpeechProvider implements SpeechProvider {
     voices: SpeechSynthesisVoice[],
   ): void {
     const selectedVoice = voices.find((voice) => voice.voiceURI === this.preferences.voice);
-    if (selectedVoice) utterance.voice = selectedVoice;
+    const requestedLanguage = this.preferences.language?.toLocaleLowerCase();
+    const languageVoice = requestedLanguage
+      ? voices.find((voice) => voice.lang.toLocaleLowerCase() === requestedLanguage)
+        ?? voices.find((voice) => voice.lang.toLocaleLowerCase().startsWith(`${requestedLanguage.split("-")[0]}-`))
+      : undefined;
+    if (selectedVoice ?? languageVoice) utterance.voice = selectedVoice ?? languageVoice!;
     if (this.preferences.language) utterance.lang = this.preferences.language;
     utterance.rate = this.preferences.rate;
     utterance.pitch = this.preferences.pitch;

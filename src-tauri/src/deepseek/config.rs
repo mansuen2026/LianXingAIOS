@@ -101,6 +101,7 @@ mod tests {
 
     #[test]
     fn missing_key_returns_a_safe_configuration_error() {
+        let _ = dotenvy::dotenv();
         if env::var_os("DEEPSEEK_API_KEY").is_some() {
             return;
         }

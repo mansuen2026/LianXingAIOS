@@ -1,9 +1,9 @@
-import type { SpeechToTextProvider, SpeechToTextProviderName } from "./SpeechToTextProvider";
+import type { SpeechToTextHealth, SpeechToTextProvider, SpeechToTextProviderName } from "./SpeechToTextProvider";
 import { VoiceError } from "./VoiceError";
 import type { RecordedAudio, SpeechToTextResult } from "./VoiceTypes";
 
 const MOCK_PROCESSING_DELAY_MS = 250;
-const MOCK_TRANSCRIPT = "This is a mock voice input.";
+const MOCK_TRANSCRIPT = "Mock transcript.";
 
 export class MockSpeechToTextProvider implements SpeechToTextProvider {
   private controller: AbortController | null = null;
@@ -14,6 +14,10 @@ export class MockSpeechToTextProvider implements SpeechToTextProvider {
 
   async health(): Promise<boolean> {
     return true;
+  }
+
+  async healthDetails(): Promise<SpeechToTextHealth> {
+    return { healthy: true, provider: this.name(), code: null, component: "ready", message: "Mock STT is available.", language: null, threads: null, timeoutMs: null, checks: [] };
   }
 
   async transcribe(audio: RecordedAudio): Promise<SpeechToTextResult> {
