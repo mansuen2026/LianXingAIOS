@@ -1,0 +1,94 @@
+name: Codex Task
+description: Evidence-driven implementation task for Codex
+labels: []
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this form for work that must be traceable from scope to validation evidence.
+
+  - type: dropdown
+    id: status
+    attributes:
+      label: Status
+      options:
+        - BACKLOG
+        - READY
+        - IN PROGRESS
+        - VERIFY
+        - HUMAN NEEDED
+        - BLOCKED
+        - DONE
+    validations:
+      required: true
+
+  - type: textarea
+    id: objective
+    attributes:
+      label: Objective
+      description: One bounded outcome. Do not bundle unrelated work.
+    validations:
+      required: true
+
+  - type: textarea
+    id: authority
+    attributes:
+      label: Authority / SSOT
+      description: Specs, docs, decisions, parent issue, or exact requirement that governs this task.
+    validations:
+      required: true
+
+  - type: textarea
+    id: dependencies
+    attributes:
+      label: Dependencies / Gates
+      description: What must already be PASS before implementation starts?
+
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance Criteria
+      description: Observable conditions required for completion.
+      placeholder: |
+        - [ ] AC-01 ...
+        - [ ] AC-02 ...
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: validation
+    attributes:
+      label: Required Validation Gates
+      options:
+        - label: G1 Static — lint / format / type / parse / build
+        - label: G2 Unit — focused tests
+        - label: G3 Integration — service / API / DB / worker / provider
+        - label: G4 E2E — complete workflow
+        - label: G5 Human/Production — real device/provider/visual/manual gate
+
+  - type: textarea
+    id: human
+    attributes:
+      label: Human Action
+      description: Leave blank if none. If required, specify the smallest exact owner action and PASS condition.
+
+  - type: textarea
+    id: blockers
+    attributes:
+      label: Known Blockers / Risks
+
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Completion Evidence
+      description: Fill during/after execution with commands, test results, CI, commit and PR evidence.
+      placeholder: |
+        STATUS:
+        LAST_COMPLETED:
+        STOP_REASON:
+        TEST_RESULTS:
+        BLOCKERS:
+        HUMAN_ACTION:
+        NEXT_TASK:
+        COMMIT:
+        PR:
